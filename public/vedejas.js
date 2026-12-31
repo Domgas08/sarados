@@ -1,6 +1,10 @@
 import {
-  $, h, api, act, toast, connect, timeLeft, formatTime, beep, wordsText, pointsText,
+  $, h, api, act, toast, connect, timeLeft, formatTime, beep, wordsText, pointsText, ROOM, roomText,
 } from '/bendra.js';
+
+document.title = `Šarados: ${roomText(ROOM)}, vedėjas`;
+$('#kambarys').textContent = roomText(ROOM);
+$('#keistiZodzius').href = `/temos?kambarys=${ROOM}`;
 
 let state = null;
 let topics = [];
@@ -70,7 +74,7 @@ function renderLobby() {
   if (!formReady) { buildForm(state.settings); formReady = true; }
   $('#ekranoBusena').textContent = state.screens
     ? 'Žodžių ekranas prijungtas'
-    : 'Kitame kompiuteryje atidaryk žodžių ekraną';
+    : `Kitame kompiuteryje atidaryk ${location.host}/${ROOM}/ekranas`;
   $('#zaidejai').replaceChildren(...(state.players.length
     ? state.players.map((p) => h('li', {}, p.name,
       h('button', { className: 'tylus', title: `Pašalinti: ${p.name}`, onclick: () => act('removePlayer', { id: p.id }) }, 'Pašalinti')))
@@ -106,7 +110,7 @@ function middle() {
       h('p', {}, 'Dabar vaidina'),
       h('h1', { className: 'vaidina' }, current?.name || ''),
       button('Pradėti ėjimą', 'pagrindinis didelis', () => act('startTurn')),
-      state.screens ? null : h('p', {}, h('b', {}, 'Žodžių ekranas neprijungtas. Atidaryk jį kitame kompiuteryje.')),
+      state.screens ? null : h('p', {}, h('b', {}, `Žodžių ekranas neprijungtas. Kitame kompiuteryje atidaryk ${location.host}/${ROOM}/ekranas`)),
       turnSummary(),
     ].filter(Boolean);
   }
@@ -139,7 +143,7 @@ function progress() {
 }
 
 function renderGame() {
-  $('#eiga').textContent = progress();
+  $('#eiga').textContent = [roomText(ROOM), progress()].filter(Boolean).join('. ');
   $('#baigti').hidden = state.phase === 'finished';
   $('#pridetiZaideja2').hidden = state.phase === 'finished';
   $('#vidurys').replaceChildren(...middle());

@@ -58,89 +58,9 @@ const emptyGame = (players = [], settings = DEFAULT_SETTINGS, used = []) => ({
   revealed: false, timeUp: false, paused: false, reshuffled: false,
   remaining: 0, endsAt: null, history: [],
 });
-let game = readJson(file('zaidimas.json'), null) || emptyGame();
 
 class UserError extends Error {}
 const fail = (msg) => { throw new UserError(msg); };
-
-let timeout = null;
-function armTimer() {
-  clearTimeout(timeout);
-  if (game.endsAt === null) return;
-  timeout = setTimeout(() => {
-    game.endsAt = null;
-    game.remaining = 0;
-    game.timeUp = true;
-    game.phase = 'judge';
-    commit();
-  }, Math.max(0, game.endsAt - Date.now()));
-}
-function runTimer(ms) {
-  if (!game.settings.timer) return;
-  game.remaining = ms;
-  game.endsAt = Date.now() + ms;
-  armTimer();
-}
-function stopTimer() {
-  if (game.endsAt !== null) game.remaining = Math.max(0, game.endsAt - Date.now());
-  game.endsAt = null;
-  clearTimeout(timeout);
-}
-
-function wordPool() {
-  const pool = new Map();
-  for (const t of topics) {
-    if (!game.settings.topicIds.includes(t.id)) continue;
-    for (const w of t.words) if (!pool.has(w)) pool.set(w, { word: w, topic: t.name, color: topics.indexOf(t) });
-  }
-  return [...pool.values()];
-}
-function drawWord() {
-  const pool = wordPool();
-  if (!pool.length) fail('Pasirinktose temose nėra žodžių.');
-  let used = new Set(game.used);
-  let free = pool.filter((w) => !used.has(w.word));
-  if (!free.length) {
-    // Visi žodžiai panaudoti – maišome iš naujo.
-    const inPool = new Set(pool.map((w) => w.word));
-    game.used = game.used.filter((w) => !inPool.has(w));
-    game.reshuffled = true;
-    free = pool.filter((w) => w.word !== game.word?.word);
-    if (!free.length) free = pool;
-  }
-  game.word = free[crypto.randomInt(free.length)];
-  game.used.push(game.word.word);
-  game.wordId += 1;
-  game.revealed = false;
-}
-
-const player = (id) => game.players.find((p) => p.id === id);
-function record(result) {
-  game.history.push({
-    id: game.wordId, word: game.word.word, topic: game.word.topic,
-    playerId: game.currentId, playerName: player(game.currentId)?.name || '?', turn: game.turnNo, result,
-  });
-}
-// Kitas vaidina tas, kuris vaidino mažiausiai kartų (lygiųjų atveju – pagal eilę).
-function advance() {
-  stopTimer();
-  const { rounds } = game.settings;
-  const waiting = game.players.filter((p) => !rounds || p.turns < rounds);
-  Object.assign(game, { word: null, revealed: false, timeUp: false, paused: false, wordsDone: 0 });
-  if (!waiting.length) {
-    game.phase = 'finished';
-    game.currentId = null;
-    return;
-  }
-  const min = Math.min(...waiting.map((p) => p.turns));
-  game.currentId = waiting.find((p) => p.turns === min).id;
-  game.phase = 'ready';
-}
-function endTurn() {
-  const p = player(game.currentId);
-  if (p) p.turns += 1;
-  advance();
-}
 
 const clampInt = (v, min, max, name) => {
   const n = Number(v);
@@ -159,120 +79,225 @@ function cleanSettings(s) {
     rounds: clampInt(s.rounds, 0, 50, 'Ėjimų skaičius'),
   };
 }
-const inPhase = (...phases) => phases.includes(game.phase);
-// Apsauga nuo dvigubo paspaudimo: veiksmas galioja tik tam žodžiui, kurį matė žmogus.
-const sameWord = (a) => a.wordId === game.wordId;
 
-const actions = {
-  addPlayer(a) {
-    const name = String(a.name || '').trim().replace(/\s+/g, ' ').slice(0, 24);
-    if (!name) fail('Įrašyk vardą.');
-    if (game.players.length >= 40) fail('Žaidėjų jau per daug.');
-    if (game.players.some((p) => p.name.toLocaleLowerCase('lt') === name.toLocaleLowerCase('lt'))) fail(`Žaidėjas „${name}“ jau yra.`);
-    const turns = game.players.length ? Math.min(...game.players.map((p) => p.turns)) : 0;
-    game.players.push({ id: newId(), name, turns });
-  },
-  removePlayer(a) {
-    if (inPhase('acting', 'judge') && a.id === game.currentId) fail('Pirma užbaik šio žaidėjo ėjimą.');
-    game.players = game.players.filter((p) => p.id !== a.id);
-    if (game.phase === 'ready' && (a.id === game.currentId || !game.players.length)) advance();
-  },
-  settings(a) {
-    if (inPhase('lobby')) game.settings = cleanSettings(a.settings);
-  },
-  start(a) {
-    if (!inPhase('lobby')) return;
-    game.settings = cleanSettings(a.settings);
-    if (game.players.length < 2) fail('Pridėk bent du žaidėjus.');
-    if (!wordPool().length) fail('Pasirink bent vieną temą, kurioje yra žodžių.');
+// ---------- Kambariai ----------
+// Kiekviename kambaryje vyksta atskiras žaidimas; temos ir slaptažodis bendri.
+const ROOM_COUNT = 2;
+
+function createRoom(id) {
+  // Pirmas kambarys naudoja senąjį failą, todėl ankstesnis žaidimas išlieka.
+  const saveFile = file(id === 1 ? 'zaidimas.json' : `zaidimas-${id}.json`);
+  let game = readJson(saveFile, null) || emptyGame();
+
+  let timeout = null;
+  function armTimer() {
+    clearTimeout(timeout);
+    if (game.endsAt === null) return;
+    timeout = setTimeout(() => {
+      game.endsAt = null;
+      game.remaining = 0;
+      game.timeUp = true;
+      game.phase = 'judge';
+      commit();
+    }, Math.max(0, game.endsAt - Date.now()));
+  }
+  function runTimer(ms) {
+    if (!game.settings.timer) return;
+    game.remaining = ms;
+    game.endsAt = Date.now() + ms;
+    armTimer();
+  }
+  function stopTimer() {
+    if (game.endsAt !== null) game.remaining = Math.max(0, game.endsAt - Date.now());
+    game.endsAt = null;
+    clearTimeout(timeout);
+  }
+
+  function wordPool() {
+    const pool = new Map();
+    for (const t of topics) {
+      if (!game.settings.topicIds.includes(t.id)) continue;
+      for (const w of t.words) if (!pool.has(w)) pool.set(w, { word: w, topic: t.name, color: topics.indexOf(t) });
+    }
+    return [...pool.values()];
+  }
+  function drawWord() {
+    const pool = wordPool();
+    if (!pool.length) fail('Pasirinktose temose nėra žodžių.');
+    let used = new Set(game.used);
+    let free = pool.filter((w) => !used.has(w.word));
+    if (!free.length) {
+      // Visi žodžiai panaudoti – maišome iš naujo.
+      const inPool = new Set(pool.map((w) => w.word));
+      game.used = game.used.filter((w) => !inPool.has(w));
+      game.reshuffled = true;
+      free = pool.filter((w) => w.word !== game.word?.word);
+      if (!free.length) free = pool;
+    }
+    game.word = free[crypto.randomInt(free.length)];
+    game.used.push(game.word.word);
+    game.wordId += 1;
+    game.revealed = false;
+  }
+
+  const player = (id) => game.players.find((p) => p.id === id);
+  function record(result) {
+    game.history.push({
+      id: game.wordId, word: game.word.word, topic: game.word.topic,
+      playerId: game.currentId, playerName: player(game.currentId)?.name || '?', turn: game.turnNo, result,
+    });
+  }
+  // Kitas vaidina tas, kuris vaidino mažiausiai kartų (lygiųjų atveju – pagal eilę).
+  function advance() {
+    stopTimer();
+    const { rounds } = game.settings;
+    const waiting = game.players.filter((p) => !rounds || p.turns < rounds);
+    Object.assign(game, { word: null, revealed: false, timeUp: false, paused: false, wordsDone: 0 });
+    if (!waiting.length) {
+      game.phase = 'finished';
+      game.currentId = null;
+      return;
+    }
+    const min = Math.min(...waiting.map((p) => p.turns));
+    game.currentId = waiting.find((p) => p.turns === min).id;
+    game.phase = 'ready';
+  }
+  function endTurn() {
+    const p = player(game.currentId);
+    if (p) p.turns += 1;
     advance();
-  },
-  pickPlayer(a) {
-    if (inPhase('ready') && player(a.id)) game.currentId = a.id;
-  },
-  startTurn() {
-    if (!inPhase('ready')) return;
-    drawWord();
-    game.turnNo += 1;
-    game.phase = 'acting';
-    runTimer(game.settings.seconds * 1000);
-  },
-  pause() {
-    if (!inPhase('acting') || !game.settings.timer) return;
-    if (game.paused) { game.paused = false; runTimer(game.remaining); }
-    else { stopTimer(); game.paused = true; }
-  },
-  reveal(a) {
-    if (!inPhase('acting', 'judge') || !sameWord(a)) return;
-    stopTimer();
-    Object.assign(game, { phase: 'judge', revealed: true, paused: false });
-  },
-  skip(a) {
-    if (!inPhase('acting') || !sameWord(a)) return;
-    if (!wordPool().length) fail('Pasirinktose temose nebėra žodžių.');
-    record('skip');
-    drawWord();
-  },
-  judge(a) {
-    if (!inPhase('acting', 'judge') || !sameWord(a)) return;
-    stopTimer();
-    record(a.ok ? 'yes' : 'no');
-    game.wordsDone += 1;
-    const { wordsPerTurn, timer, timerScope, seconds } = game.settings;
-    const wholeTurn = timer && timerScope === 'turn';
-    if ((wordsPerTurn && game.wordsDone >= wordsPerTurn) || (wholeTurn && game.remaining <= 0) || !wordPool().length) return endTurn();
-    drawWord();
-    Object.assign(game, { phase: 'acting', timeUp: false, paused: false });
-    runTimer(wholeTurn ? game.remaining : seconds * 1000);
-  },
-  endTurn(a) {
-    if (!inPhase('acting', 'judge') || !sameWord(a)) return;
-    record('skip');
-    endTurn();
-  },
-  fix(a) {
-    const entry = game.history.find((x) => x.id === a.id);
-    if (entry) entry.result = entry.result === 'yes' ? 'no' : 'yes';
-  },
-  finish() {
-    if (inPhase('lobby', 'finished')) return;
-    if (inPhase('acting', 'judge')) record('skip');
-    stopTimer();
-    Object.assign(game, { phase: 'finished', word: null, currentId: null, revealed: false, timeUp: false, paused: false });
-  },
-  newGame() {
-    stopTimer();
-    game = emptyGame(game.players, game.settings, game.used);
-  },
-};
+  }
 
-// ---------- Tiesioginis ryšys (SSE) ----------
-const clients = new Set();
-function view(role) {
-  const remaining = game.endsAt !== null ? Math.max(0, game.endsAt - Date.now()) : game.remaining;
-  const lastTurn = game.phase === 'ready' || game.phase === 'finished' ? game.turnNo : null;
+  const inPhase = (...phases) => phases.includes(game.phase);
+  // Apsauga nuo dvigubo paspaudimo: veiksmas galioja tik tam žodžiui, kurį matė žmogus.
+  const sameWord = (a) => a.wordId === game.wordId;
+
+  const actions = {
+    addPlayer(a) {
+      const name = String(a.name || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+      if (!name) fail('Įrašyk vardą.');
+      if (game.players.length >= 40) fail('Žaidėjų jau per daug.');
+      if (game.players.some((p) => p.name.toLocaleLowerCase('lt') === name.toLocaleLowerCase('lt'))) fail(`Žaidėjas „${name}“ jau yra.`);
+      const turns = game.players.length ? Math.min(...game.players.map((p) => p.turns)) : 0;
+      game.players.push({ id: newId(), name, turns });
+    },
+    removePlayer(a) {
+      if (inPhase('acting', 'judge') && a.id === game.currentId) fail('Pirma užbaik šio žaidėjo ėjimą.');
+      game.players = game.players.filter((p) => p.id !== a.id);
+      if (game.phase === 'ready' && (a.id === game.currentId || !game.players.length)) advance();
+    },
+    settings(a) {
+      if (inPhase('lobby')) game.settings = cleanSettings(a.settings);
+    },
+    start(a) {
+      if (!inPhase('lobby')) return;
+      game.settings = cleanSettings(a.settings);
+      if (game.players.length < 2) fail('Pridėk bent du žaidėjus.');
+      if (!wordPool().length) fail('Pasirink bent vieną temą, kurioje yra žodžių.');
+      advance();
+    },
+    pickPlayer(a) {
+      if (inPhase('ready') && player(a.id)) game.currentId = a.id;
+    },
+    startTurn() {
+      if (!inPhase('ready')) return;
+      drawWord();
+      game.turnNo += 1;
+      game.phase = 'acting';
+      runTimer(game.settings.seconds * 1000);
+    },
+    pause() {
+      if (!inPhase('acting') || !game.settings.timer) return;
+      if (game.paused) { game.paused = false; runTimer(game.remaining); }
+      else { stopTimer(); game.paused = true; }
+    },
+    reveal(a) {
+      if (!inPhase('acting', 'judge') || !sameWord(a)) return;
+      stopTimer();
+      Object.assign(game, { phase: 'judge', revealed: true, paused: false });
+    },
+    skip(a) {
+      if (!inPhase('acting') || !sameWord(a)) return;
+      if (!wordPool().length) fail('Pasirinktose temose nebėra žodžių.');
+      record('skip');
+      drawWord();
+    },
+    judge(a) {
+      if (!inPhase('acting', 'judge') || !sameWord(a)) return;
+      stopTimer();
+      record(a.ok ? 'yes' : 'no');
+      game.wordsDone += 1;
+      const { wordsPerTurn, timer, timerScope, seconds } = game.settings;
+      const wholeTurn = timer && timerScope === 'turn';
+      if ((wordsPerTurn && game.wordsDone >= wordsPerTurn) || (wholeTurn && game.remaining <= 0) || !wordPool().length) return endTurn();
+      drawWord();
+      Object.assign(game, { phase: 'acting', timeUp: false, paused: false });
+      runTimer(wholeTurn ? game.remaining : seconds * 1000);
+    },
+    endTurn(a) {
+      if (!inPhase('acting', 'judge') || !sameWord(a)) return;
+      record('skip');
+      endTurn();
+    },
+    fix(a) {
+      const entry = game.history.find((x) => x.id === a.id);
+      if (entry) entry.result = entry.result === 'yes' ? 'no' : 'yes';
+    },
+    finish() {
+      if (inPhase('lobby', 'finished')) return;
+      if (inPhase('acting', 'judge')) record('skip');
+      stopTimer();
+      Object.assign(game, { phase: 'finished', word: null, currentId: null, revealed: false, timeUp: false, paused: false });
+    },
+    newGame() {
+      stopTimer();
+      game = emptyGame(game.players, game.settings, game.used);
+    },
+  };
+
+  // Tiesioginis ryšys (SSE)
+  const clients = new Set();
+  function view(role) {
+    const remaining = game.endsAt !== null ? Math.max(0, game.endsAt - Date.now()) : game.remaining;
+    const lastTurn = game.phase === 'ready' || game.phase === 'finished' ? game.turnNo : null;
+    return {
+      phase: game.phase, settings: game.settings,
+      players: game.players.map((p) => ({
+        ...p, score: game.history.filter((x) => x.playerId === p.id && x.result === 'yes').length,
+      })),
+      currentId: game.currentId, wordId: game.wordId, wordsDone: game.wordsDone, turnNo: game.turnNo,
+      revealed: game.revealed, timeUp: game.timeUp, paused: game.paused, reshuffled: game.reshuffled,
+      history: game.history, lastTurn,
+      topic: game.word?.topic || null, color: game.word?.color ?? 0,
+      // Vedėjo ekraną mato visi, todėl žodis jam siunčiamas tik jį atskleidus.
+      word: game.word && (role === 'ekranas' || game.revealed) ? game.word.word : null,
+      timer: { remaining, running: game.endsAt !== null },
+      screens: [...clients].filter((c) => c.role === 'ekranas').length,
+    };
+  }
+  const push = (c) => c.res.write(`data: ${JSON.stringify(view(c.role))}\n\n`);
+  const broadcast = () => clients.forEach(push);
+  function commit() {
+    writeJson(saveFile, game);
+    broadcast();
+  }
+
+  armTimer();
   return {
-    phase: game.phase, settings: game.settings,
-    players: game.players.map((p) => ({
-      ...p, score: game.history.filter((x) => x.playerId === p.id && x.result === 'yes').length,
-    })),
-    currentId: game.currentId, wordId: game.wordId, wordsDone: game.wordsDone, turnNo: game.turnNo,
-    revealed: game.revealed, timeUp: game.timeUp, paused: game.paused, reshuffled: game.reshuffled,
-    history: game.history, lastTurn,
-    topic: game.word?.topic || null, color: game.word?.color ?? 0,
-    // Vedėjo ekraną mato visi, todėl žodis jam siunčiamas tik jį atskleidus.
-    word: game.word && (role === 'ekranas' || game.revealed) ? game.word.word : null,
-    timer: { remaining, running: game.endsAt !== null },
-    screens: [...clients].filter((c) => c.role === 'ekranas').length,
+    view,
+    act(a) {
+      if (!Object.hasOwn(actions, a.type)) fail('Nežinomas veiksmas.');
+      actions[a.type](a);
+      commit();
+    },
+    connect(client) { clients.add(client); broadcast(); },
+    disconnect(client) { clients.delete(client); broadcast(); },
+    ping() { clients.forEach((c) => c.res.write('event: ping\ndata: 1\n\n')); },
+    summary: () => ({ id, phase: game.phase, players: game.players.length }),
   };
 }
-const push = (c) => c.res.write(`data: ${JSON.stringify(view(c.role))}\n\n`);
-const broadcast = () => clients.forEach(push);
-function commit() {
-  writeJson(file('zaidimas.json'), game);
-  broadcast();
-}
-setInterval(() => clients.forEach((c) => c.res.write('event: ping\ndata: 1\n\n')), 10000).unref();
+const rooms = new Map(Array.from({ length: ROOM_COUNT }, (_, i) => [String(i + 1), createRoom(i + 1)]));
+setInterval(() => rooms.forEach((r) => r.ping()), 10000).unref();
 
 // ---------- Prisijungimas ----------
 const WEEK = 7 * 24 * 3600;
@@ -290,10 +315,11 @@ setInterval(() => failures.clear(), 10 * 60 * 1000).unref();
 
 // ---------- HTTP ----------
 const PAGES = {
-  '/': 'index.html', '/vedejas': 'vedejas.html', '/ekranas': 'ekranas.html', '/temos': 'temos.html',
+  '/': 'index.html', '/temos': 'temos.html',
   '/stilius.css': 'stilius.css', '/bendra.js': 'bendra.js', '/index.js': 'index.js',
   '/vedejas.js': 'vedejas.js', '/ekranas.js': 'ekranas.js', '/temos.js': 'temos.js',
 };
+const ROOM_PAGES = { vedejas: 'vedejas.html', ekranas: 'ekranas.html' };
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
 function send(res, status, body) {
@@ -335,8 +361,15 @@ async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const route = `${req.method} ${url.pathname}`;
 
-  if (req.method === 'GET' && Object.hasOwn(PAGES, url.pathname)) {
-    const name = PAGES[url.pathname];
+  // Senosios nuorodos be kambario numerio veda į pirmą kambarį.
+  if (route === 'GET /vedejas' || route === 'GET /ekranas') {
+    res.writeHead(302, { Location: `/1${url.pathname}` });
+    return res.end();
+  }
+  // Kambario puslapiai: /1/vedejas, /1/ekranas, /2/vedejas, /2/ekranas
+  const [, roomId, roomPage] = /^\/(\d+)\/(vedejas|ekranas)$/.exec(url.pathname) || [];
+  const name = rooms.has(roomId) ? ROOM_PAGES[roomPage] : Object.hasOwn(PAGES, url.pathname) && PAGES[url.pathname];
+  if (req.method === 'GET' && name) {
     res.writeHead(200, {
       'Content-Type': `${TYPES[path.extname(name)]}; charset=utf-8`,
       'Cache-Control': 'no-cache',
@@ -364,24 +397,24 @@ async function handle(req, res) {
   if (!loggedIn(req)) return send(res, 401, { error: 'Reikia prisijungti.' });
   const role = url.searchParams.get('role') === 'ekranas' ? 'ekranas' : 'vedejas';
 
+  const room = rooms.get(url.searchParams.get('kambarys'));
+  if (!room && ['/api/busena', '/api/srautas', '/api/veiksmas'].includes(url.pathname)) return send(res, 404, { error: 'Tokio kambario nėra.' });
+
   switch (route) {
-    case 'GET /api/busena': return send(res, 200, view(role));
+    case 'GET /api/kambariai': return send(res, 200, [...rooms.values()].map((r) => r.summary()));
+    case 'GET /api/busena': return send(res, 200, room.view(role));
     case 'GET /api/srautas': {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no',
       });
       const client = { res, role };
-      clients.add(client);
-      broadcast();
-      req.on('close', () => { clients.delete(client); broadcast(); });
+      room.connect(client);
+      req.on('close', () => room.disconnect(client));
       return undefined;
     }
     case 'POST /api/veiksmas': {
-      const a = await body(req);
-      if (!Object.hasOwn(actions, a.type)) fail('Nežinomas veiksmas.');
-      actions[a.type](a);
-      commit();
+      room.act(await body(req));
       return send(res, 200, { ok: true });
     }
     case 'GET /api/temos': return send(res, 200, topics);
@@ -404,5 +437,4 @@ http.createServer((req, res) => {
   });
 }).listen(PORT, () => console.log(`Šarados veikia: http://localhost:${PORT}`));
 
-armTimer();
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));

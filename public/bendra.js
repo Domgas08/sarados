@@ -22,6 +22,10 @@ export function plural(n, one, few, many) {
 export const wordsText = (n) => plural(n, 'žodis', 'žodžiai', 'žodžių');
 export const pointsText = (n) => plural(n, 'taškas', 'taškai', 'taškų');
 
+// Kambario numeris yra adrese: /1/vedejas, /2/ekranas. Kituose puslapiuose jo nėra.
+export const ROOM = /^\/(\d+)\//.exec(location.pathname)?.[1];
+export const roomText = (id) => `${id} kambarys`;
+
 let toastTimer;
 export function toast(msg) {
   let el = $('#pranesimas');
@@ -43,7 +47,7 @@ export async function api(url, data) {
   }
   const out = await res.json().catch(() => ({ error: 'Serveris neatsako.' }));
   if (res.status === 401) {
-    location.href = `/?toliau=${encodeURIComponent(location.pathname)}`;
+    location.href = `/?toliau=${encodeURIComponent(location.pathname + location.search)}`;
     throw new Error('Reikia prisijungti.');
   }
   if (!res.ok) throw new Error(out.error);
@@ -51,7 +55,7 @@ export async function api(url, data) {
 }
 export async function act(type, data = {}) {
   try {
-    await api('/api/veiksmas', { type, ...data });
+    await api(`/api/veiksmas?kambarys=${ROOM}`, { type, ...data });
     return true;
   } catch (e) {
     toast(e.message);
@@ -68,12 +72,12 @@ export function connect(role, render) {
     state.timer.at = performance.now();
     render(state);
   };
-  const poll = () => api(`/api/busena?role=${role}`).then(receive)
+  const poll = () => api(`/api/busena?kambarys=${ROOM}&role=${role}`).then(receive)
     .catch(() => document.body.classList.add('nera-rysio'));
   let es;
   const open = () => {
     es?.close();
-    es = new EventSource(`/api/srautas?role=${role}`);
+    es = new EventSource(`/api/srautas?kambarys=${ROOM}&role=${role}`);
     es.onmessage = (e) => receive(JSON.parse(e.data));
     es.addEventListener('ping', () => { last = Date.now(); });
   };

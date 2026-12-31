@@ -1,7 +1,8 @@
 import {
-  $, h, act, connect, timeLeft, formatTime, fitText, wordsText, COLORS,
+  $, h, act, connect, timeLeft, formatTime, fitText, wordsText, COLORS, ROOM, roomText,
 } from '/bendra.js';
 
+document.title = `Šarados: ${roomText(ROOM)}, žodžiai`;
 let state = null;
 const fit = () => fitText($('#tekstas'), $('#deze'));
 
@@ -11,7 +12,7 @@ function render(next) {
   const playing = state.phase === 'acting' || state.phase === 'judge';
   document.body.style.background = playing ? COLORS[state.color % COLORS.length] : COLORS[0];
 
-  $('#kas').textContent = playing ? `Vaidina: ${name}` : '';
+  $('#kas').textContent = roomText(ROOM) + (playing ? `. Vaidina: ${name}` : '');
   $('#tekstas').textContent = {
     lobby: 'Laukiame žaidimo pradžios',
     ready: `Pasiruošk, ${name}!`,

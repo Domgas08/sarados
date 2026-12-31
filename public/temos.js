@@ -1,4 +1,10 @@
-import { $, h, api, toast, wordsText } from '/bendra.js';
+import { $, h, api, toast, wordsText, roomText } from '/bendra.js';
+
+const room = new URLSearchParams(location.search).get('kambarys');
+if (/^\d+$/.test(room)) {
+  $('#grizti').href = `/${room}/vedejas`;
+  $('#grizti').textContent = `Grįžti į žaidimą (${roomText(room)})`;
+}
 
 let topics = [];
 let current = null; // null – nauja tema
