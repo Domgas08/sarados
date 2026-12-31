@@ -322,6 +322,14 @@ const PAGES = {
 const ROOM_PAGES = { vedejas: 'vedejas.html', ekranas: 'ekranas.html' };
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
+// Prie stilių ir scenarijų adresų pridedama versija (/index.js?v=…), kad po atnaujinimo
+// naršyklė ar Cloudflare nepateiktų senų failų kartu su nauju puslapiu.
+const publicFile = (name) => fs.readFileSync(path.join(__dirname, 'public', name), 'utf8');
+const ASSETS = Object.values(PAGES).filter((name) => !name.endsWith('.html'));
+const VERSION = crypto.createHash('sha256').update(ASSETS.map(publicFile).join('\n')).digest('hex').slice(0, 12);
+const withVersions = (text) => text.replace(/(["'])\/([a-z]+\.(?:js|css))\1/g,
+  (match, quote, name) => (ASSETS.includes(name) ? `${quote}/${name}?v=${VERSION}${quote}` : match));
+
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -376,7 +384,7 @@ async function handle(req, res) {
       'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
       'X-Content-Type-Options': 'nosniff',
     });
-    return res.end(fs.readFileSync(path.join(__dirname, 'public', name)));
+    return res.end(withVersions(publicFile(name)));
   }
   if (route === 'GET /sveikata') return send(res, 200, { ok: true });
   if (route === 'POST /api/prisijungti') {
