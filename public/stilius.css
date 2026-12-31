@@ -1,0 +1,137 @@
+:root {
+  --ink: #221a3d;
+  --muted: #5f5779;
+  --sun: #ffd23f;
+  --paper: #fffdf6;
+  --line: #ddd6e6;
+  --yes: #0a7d50;
+  --no: #c92f27;
+  --violet: #5b3cc4;
+  --heavy: "Segoe UI Black", "Arial Black", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; min-height: 100vh; background: var(--sun); color: var(--ink);
+  font: 18px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: var(--heavy); font-weight: 900; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: 2.4rem; }
+h2 { font-size: 1.35rem; }
+a { color: inherit; }
+.muted { color: var(--muted); }
+
+button, .mygtukas {
+  font: inherit; font-weight: 700; color: var(--ink); background: #fff; border: 2px solid var(--ink);
+  border-radius: 12px; padding: .55em 1.1em; cursor: pointer; text-decoration: none; display: inline-block;
+}
+button:hover, .mygtukas:hover { background: #f1ecfb; }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 4px solid var(--violet); outline-offset: 2px; }
+.pagrindinis { background: var(--ink); color: #fff; }
+.pagrindinis:hover { background: #3a2d66; }
+.taip { background: var(--yes); border-color: var(--yes); color: #fff; }
+.taip:hover { background: #086641; }
+.ne { background: var(--no); border-color: var(--no); color: #fff; }
+.ne:hover { background: #a8241d; }
+.didelis { font-size: 1.5rem; padding: .7em 1.4em; border-radius: 16px; }
+.tylus { border-color: transparent; background: transparent; padding: .3em .6em; }
+
+input, textarea {
+  font: inherit; color: inherit; background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+  padding: .5em .8em; width: 100%;
+}
+.eilute { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.tarp { justify-content: space-between; }
+.kortele { background: var(--paper); border-radius: 20px; padding: 24px; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+
+#pranesimas {
+  position: fixed; left: 50%; top: 28px; transform: translateX(-50%); z-index: 9; max-width: 90vw;
+  background: var(--ink); color: #fff; font-weight: 700; padding: 14px 24px; border-radius: 14px;
+}
+.nera-rysio::before {
+  content: "Nėra ryšio su serveriu. Jungiamasi iš naujo…"; position: fixed; inset: 0 0 auto; z-index: 10;
+  background: var(--no); color: #fff; text-align: center; font-weight: 700; padding: 8px;
+}
+
+/* Prisijungimas ir ekrano pasirinkimas */
+.pradzia { min-height: 100vh; display: grid; place-content: center; gap: 28px; padding: 24px; width: min(100%, 820px); margin: auto; }
+.pradzia h1 { font-size: clamp(3.5rem, 14vw, 8rem); }
+.pradzia form { display: grid; gap: 12px; max-width: 420px; }
+.pasirinkimai { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.pasirinkimai a { background: var(--paper); border-radius: 20px; padding: 24px; text-decoration: none; display: grid; gap: 6px; align-content: start; }
+.pasirinkimai a:hover { background: #fff; outline: 3px solid var(--ink); }
+
+/* Vedėjas: pasiruošimas */
+.puslapis { max-width: 1280px; margin: auto; padding: 28px; display: grid; gap: 20px; }
+.ruosimas { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; align-items: start; }
+.ruosimas > div { display: grid; gap: 20px; }
+.grupe { margin-top: 18px; }
+.grupe > .eilute { margin-bottom: 8px; }
+.grupe h3 { font-size: 1rem; }
+.zetonai { display: flex; flex-wrap: wrap; gap: 8px; }
+.zetonai label { cursor: pointer; }
+.zetonai input[type=checkbox], .zetonai input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.zetonai span { display: block; padding: .4em .9em; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-weight: 600; }
+.zetonai label:hover span { border-color: var(--ink); }
+.zetonai input:checked + span { background: var(--violet); border-color: var(--violet); color: #fff; }
+.zetonai input:focus-visible + span { outline: 4px solid var(--violet); outline-offset: 2px; }
+fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.skaicius { width: 7em; }
+.zaidejai li { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; font-weight: 600; }
+.zaidejai { margin-top: 12px; }
+.prideti { display: flex; gap: 8px; margin-top: 14px; }
+
+/* Vedėjas: žaidimas (šį ekraną mato visi) */
+.zaidimas { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 400px; }
+.scena { padding: 32px 40px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.vidurys { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; }
+.vaidina { font: 900 clamp(2.5rem, 6vw, 5.5rem)/1.05 var(--heavy); overflow-wrap: anywhere; }
+.laikas { font: 900 clamp(7rem, 19vw, 17rem)/.95 var(--heavy); font-variant-numeric: tabular-nums; }
+.laikas.baigiasi { color: var(--no); }
+.zodis { font: 900 clamp(2.4rem, 5.5vw, 5rem)/1.1 var(--heavy); background: var(--ink); color: #fff; border-radius: 24px; padding: .4em .7em; max-width: 100%; overflow-wrap: anywhere; }
+.veiksmai { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+.sonas { background: var(--paper); padding: 28px 24px; display: flex; flex-direction: column; gap: 28px; max-height: 100vh; position: sticky; top: 0; overflow: auto; }
+.taskai li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 5px 10px; border-radius: 10px; font-weight: 700; font-size: 1.2rem; }
+.taskai li.dabar { background: var(--sun); }
+.taskai b { font: 900 1.6rem/1 var(--heavy); font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: right; }
+.sonas h2 { margin-bottom: 10px; }
+.taskai .eilute { gap: 2px; flex-wrap: nowrap; }
+.taskai button { font-size: .85rem; padding: .2em .7em; }
+.taskai span, .istorija span { overflow-wrap: anywhere; }
+.istorija li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); line-height: 1.25; }
+.istorija small { display: block; color: var(--muted); }
+.istorija button { font-size: .85rem; padding: .25em .7em; }
+.nugaletojai { display: grid; gap: 10px; width: min(100%, 620px); }
+.nugaletojai li { display: flex; justify-content: space-between; gap: 20px; background: var(--paper); border-radius: 16px; padding: 12px 24px; font-size: 1.5rem; font-weight: 700; }
+.nugaletojai li.pirmas { background: var(--ink); color: #fff; font-size: 2.2rem; }
+
+/* Žodžių ekranas (mato tik vaidinantis) */
+.ekranas { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.ekranas header, .ekranas footer { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 32px; font-size: clamp(1.1rem, 2.4vw, 2rem); font-weight: 700; }
+.ekranas main { flex: 1; min-height: 0; margin: 0 32px; display: grid; place-items: center; text-align: center; }
+#tekstas { font-family: var(--heavy); font-weight: 900; line-height: 1.08; max-width: 100%; }
+#ekLaikas { font: 900 clamp(2rem, 6vw, 5rem)/1 var(--heavy); font-variant-numeric: tabular-nums; }
+#ekLaikas.baigiasi { color: #a3150e; }
+.juosta { height: 14px; background: rgb(34 26 61 / .15); }
+.juosta div { height: 100%; width: 100%; background: var(--ink); transform-origin: left; }
+
+/* Temos */
+.temos { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start; }
+.temos nav button { width: 100%; text-align: left; border-color: transparent; background: transparent; display: flex; justify-content: space-between; font-weight: 600; }
+.temos nav button:hover { background: #f1ecfb; }
+.temos nav button[aria-current=true] { background: var(--violet); color: #fff; }
+.temos nav h3 { font-size: 1rem; margin: 16px 0 4px; color: var(--muted); }
+.temos form { display: grid; gap: 14px; }
+.temos textarea { min-height: 50vh; resize: vertical; line-height: 1.6; }
+
+@media (max-width: 900px) {
+  .ruosimas, .zaidimas, .temos { grid-template-columns: minmax(0, 1fr); }
+  .sonas { position: static; max-height: none; }
+  .puslapis { padding: 16px; }
+  .scena { padding: 20px 16px; }
+}

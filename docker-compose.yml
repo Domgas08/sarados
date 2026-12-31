@@ -1,0 +1,24 @@
+services:
+  sarados:
+    build: .
+    container_name: sarados
+    restart: unless-stopped
+    environment:
+      SARADOS_PASSWORD: ${SARADOS_PASSWORD:?Truksta SARADOS_PASSWORD}
+      TZ: Europe/Vilnius
+    volumes:
+      - sarados-data:/data
+
+  # Cloudflare Tunnel pasiekia programą adresu http://sarados:3000
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: sarados_tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Truksta TUNNEL_TOKEN}
+    depends_on:
+      - sarados
+
+volumes:
+  sarados-data:

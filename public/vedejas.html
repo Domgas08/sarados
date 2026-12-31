@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Šarados: vedėjas</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/stilius.css">
+</head>
+<body>
+<main id="ruosimas" class="puslapis" hidden>
+  <div class="eilute tarp">
+    <h1>Naujas žaidimas</h1>
+    <p id="ekranoBusena"></p>
+  </div>
+  <div class="ruosimas">
+    <div>
+      <section class="kortele">
+        <div class="eilute tarp">
+          <h2>Temos</h2>
+          <div class="eilute">
+            <button type="button" id="visos" class="tylus">Pažymėti visas</button>
+            <a href="/temos">Keisti žodžius</a>
+          </div>
+        </div>
+        <div id="temos"></div>
+      </section>
+    </div>
+    <div>
+      <section class="kortele">
+        <h2>Žaidėjai</h2>
+        <form id="pridetiZaideja" class="prideti">
+          <input id="vardas" maxlength="24" placeholder="Vardas" aria-label="Žaidėjo vardas" autocomplete="off">
+          <button>Pridėti</button>
+        </form>
+        <ul id="zaidejai" class="zaidejai"></ul>
+      </section>
+      <form id="nustatymai" class="kortele">
+        <h2>Nustatymai</h2>
+        <fieldset>
+          <legend>Laikas</legend>
+          <div class="zetonai" id="laikoPasirinkimai"></div>
+          <label id="kitasLaikas" class="eilute" hidden>Sekundės <input class="skaicius" id="sekundes" type="number" min="5" max="900" value="45"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Kiek žodžių vaidinama per vieną ėjimą</legend>
+          <div class="zetonai" id="zodziuPasirinkimai"></div>
+        </fieldset>
+        <fieldset id="laikoApimtis">
+          <legend>Laikas skirtas</legend>
+          <div class="zetonai" id="apimtiesPasirinkimai"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Kiek kartų vaidina kiekvienas žaidėjas</legend>
+          <div class="zetonai" id="ratuPasirinkimai"></div>
+        </fieldset>
+      </form>
+      <button id="pradeti" class="pagrindinis didelis">Pradėti žaidimą</button>
+    </div>
+  </div>
+</main>
+
+<div id="zaidimas" class="zaidimas" hidden>
+  <main class="scena">
+    <div class="eilute tarp">
+      <b id="eiga"></b>
+      <button id="baigti" class="tylus">Baigti žaidimą</button>
+    </div>
+    <div id="vidurys" class="vidurys"></div>
+  </main>
+  <aside class="sonas">
+    <section>
+      <h2>Taškai</h2>
+      <ul id="taskai" class="taskai"></ul>
+      <form id="pridetiZaideja2" class="prideti">
+        <input id="vardas2" maxlength="24" placeholder="Naujas žaidėjas" aria-label="Naujo žaidėjo vardas" autocomplete="off">
+        <button>Pridėti</button>
+      </form>
+    </section>
+    <section>
+      <h2 id="istorijosAntraste">Žodžių istorija</h2>
+      <ul id="istorija" class="istorija"></ul>
+    </section>
+  </aside>
+</div>
+<script type="module" src="/vedejas.js"></script>
+</body>
+</html>

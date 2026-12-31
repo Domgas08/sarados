@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Šarados: temos</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/stilius.css">
+</head>
+<body>
+<main class="puslapis">
+  <div class="eilute tarp">
+    <h1>Temos ir žodžiai</h1>
+    <a class="mygtukas" href="/vedejas">Grįžti į žaidimą</a>
+  </div>
+  <div class="temos">
+    <nav class="kortele" aria-label="Temos">
+      <button id="nauja" type="button">+ Nauja tema</button>
+      <div id="sarasas"></div>
+    </nav>
+    <form id="forma" class="kortele">
+      <label>Pavadinimas <input id="pavadinimas" maxlength="60" required></label>
+      <label><span id="kiek">Žodžiai</span> <textarea id="zodziai" spellcheck="false"></textarea></label>
+      <p class="muted">Kiekvienas žodis ar posakis rašomas naujoje eilutėje.</p>
+      <div class="eilute tarp">
+        <button class="pagrindinis">Išsaugoti</button>
+        <button id="trinti" type="button" class="ne">Ištrinti temą</button>
+      </div>
+    </form>
+  </div>
+</main>
+<script type="module" src="/temos.js"></script>
+</body>
+</html>
